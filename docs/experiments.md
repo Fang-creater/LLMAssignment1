@@ -47,6 +47,32 @@ Each cell with a pair lists [ascending](performance/ascending.json) / [descendin
 
 Throughput divides total tokens by total timed seconds. Peak memory uses PyTorch's allocated tensor memory, excluding unused cache and other processes. Input timing samples the same windows separately with device transfer and synchronization. This warm, small working set says little about cold storage or a multi-gigabyte corpus. The two orders expose run-to-run variability. They do not provide confidence intervals.
 
+![Throughput and allocation as the batch size changes](figures/gpu.png)
+
+## Fixed work per optimizer update
+
+A second experiment keeps the 16 sequences per update fixed. Each sequence has 256 positions. The [ascending run](performance/fixed_up.json) and [descending run](performance/fixed_down.json) use the same hardware, model shape, FP32 arithmetic, synthetic data generator, warm-up length and timed update count as the first sweep. Each setting starts with seed 42. Rows show ascending / descending measurements, paired within each run.
+
+| Microbatch × passes | Tokens/s | Median update (ms) | Median input (ms) | Peak allocated (MiB) |
+| --- | ---: | ---: | ---: | ---: |
+| 4 × 4 | 27,968 / 27,510 | 145.854 / 147.662 | 0.488 / 0.454 | 862 / 855 |
+| 8 × 2 | 25,536 / 25,444 | 159.411 / 160.027 | 0.299 / 0.303 | 1,322 / 1,324 |
+| 16 × 1 | 25,475 / 25,203 | 160.108 / 161.462 | 0.266 / 0.173 | 2,189 / 2,190 |
+
+For each setting, the numerator for throughput is 30 × 16 × 256 = 122,880 positions. The denominator is the sum of the synchronized update durations. The input column times enough microbatches for a full update in a separate pass. It cannot be subtracted from elapsed time to isolate GPU compute.
+
+Relative to 16 × 1, the 4 × 4 configuration changed throughput by +9.79% / +9.15% and peak tensor allocation by −60.61% / −60.98%. The direction held when the run order was reversed. There were two measurement sessions on one laptop, with no controls on clock frequency or background work. The timings do not identify the kernel or hardware mechanism responsible.
+
+The [training step](../cs336_basics/train_step.py) reads a scalar loss back to the host on each microbatch. This synchronization is included in the measurements. [Profile checks](../tools/check_profile.py) validate the sample counts, finite loss values, medians and work per update. The largest absolute difference in tracked loss against the corresponding 16 × 1 update was 9.54 × 10⁻⁷ in both orders. These short runs on synthetic IDs measure execution cost. The TinyStories quality metrics come from the original training logs.
+
+To reproduce these measurements and rebuild the figures, run the following commands after environment setup. Plotting needs only the saved records and Matplotlib.
+
+```bash
+uv run --locked python tools/benchmark_training.py --effective-batch 16 --batches 4 8 16
+uv run --locked python tools/benchmark_training.py --effective-batch 16 --batches 16 8 4
+uv run --locked --with matplotlib python tools/plot_evidence.py
+```
+
 ## Running the experiments
 
 Run these commands from the repository root in Linux or WSL. The benchmark needs no dataset.
