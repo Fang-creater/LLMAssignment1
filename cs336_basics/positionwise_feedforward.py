@@ -3,6 +3,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.nn import init
 
+
+def silu(x: torch.Tensor) -> torch.Tensor:
+    """Elementwise gate shared by the training path and the component adapter."""
+    return x * torch.sigmoid(x)
+
+
 class PositionwiseFeedForward(nn.Module):
     def __init__(self, d_model: int, d_ff: int = None, use_swiglu: bool = True, device=None, dtype=None):
         super().__init__()
@@ -43,10 +49,10 @@ class PositionwiseFeedForward(nn.Module):
 
     def forward(self, x: torch.Tensor)-> torch.Tensor:
         if self.use_swiglu:
-            gate = F.silu(F.linear(x, self.w1))
+            gate = silu(F.linear(x, self.w1))
             value = F.linear(x, self.w3)
             gated = gate * value
             output = F.linear(gated, self.w2)
             return output
         else:
-            return F.silu(F.linear(x, self.w1)) @ self.w2.T
+            return silu(F.linear(x, self.w1)) @ self.w2.T

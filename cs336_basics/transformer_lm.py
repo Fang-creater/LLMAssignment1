@@ -75,6 +75,7 @@ class TransformerLM(nn.Module):
                     theta=rope_theta,
                     rmsnorm_eps=rmsnorm_eps,
                     use_rmsnorm=use_rmsnorm,
+                    use_prenorm=use_prenorm,
                     use_rope=use_rope,
                     use_swiglu=use_swiglu,
                 )

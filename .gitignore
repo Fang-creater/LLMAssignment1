@@ -1,0 +1,26 @@
+# Local Python and editor state
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+.idea/
+
+# Source corpora and derived training arrays are local, large, and reproducible.
+data/*.txt
+data/*.npy
+data/**/*.npy
+data/**/*.zip
+data/**/*.pkl
+runs/
+
+# Training checkpoints can be many gigabytes. Keep curated logs and plots tracked.
+data/**/checkpoints/
+data/checkpoints/
+data/checkpoints_owt/
+*.pt
+*.pth
+*.ckpt
+
+# Tokenizer merge tables are generated beside tracked JSON exports.
+data/**/merges.txt
