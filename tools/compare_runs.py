@@ -79,4 +79,11 @@ if __name__ == "__main__":
     print(f"Median within-run gap (NoPE minus RoPE): {median(differences):.4f}")
     print(f"Last gap at step {matched[-1][0]}: {differences[-1]:.4f}")
     long_run = validation("logs/exp_default.jsonl")
+    target = 1.45
+    first = min(step for step, loss in long_run.items() if loss < target)
+    last_above = max(step for step, loss in long_run.items() if loss >= target)
+    tail = [step for step in sorted(long_run) if step > last_above]
+    print(f"First below {target}: {long_run[first]:.4f} at {first:,}")
+    if tail:
+        print(f"Final {len(tail)} evaluations below target, beginning at step {tail[0]:,}")
     print(f"Last sampled validation at step {max(long_run)}: {long_run[max(long_run)]:.4f}")

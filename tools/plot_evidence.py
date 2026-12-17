@@ -1,4 +1,4 @@
-"""Rebuild the two README figures from the archived logs and GPU profiles."""
+"""Rebuild the report figures from the archived logs and GPU profiles."""
 
 import matplotlib
 
@@ -38,7 +38,7 @@ def save(fig, name):
 def gpu(fixed=False):
     reports = profiles(("fixed_up", "fixed_down")) if fixed else profiles()
     fig, axes = panels(
-        "The same 4,096 tokens per update, three ways" if fixed else "Varying the batch size",
+        "Gradient accumulation at 4,096 tokens per update" if fixed else "GPU performance by batch size",
         "RTX 4060 Laptop GPU   /   FP32   /   256 tokens per sequence   /   30 timed updates per setting",
         ["Training throughput  ·  tokens/s", "Peak tensor allocation  ·  MiB"],
     )
@@ -56,9 +56,45 @@ def gpu(fixed=False):
         top = 6 if step == 5000 else 5
         ax.set_yticks([n * step for n in range(top + 1)], labels=[f"{n * step:,}" for n in range(top + 1)])
         ax.set_ylim(0, (top + 0.25) * step)
-    axes[1].legend(frameon=False, loc="upper left", fontsize=10, labelcolor=INK, title="Microbatch order",
+    axes[1].legend(frameon=False, loc="upper left", bbox_to_anchor=(0, 0.96), fontsize=10, labelcolor=INK, title="Microbatch order",
                    title_fontsize=10, borderpad=0, handlelength=1.2)
     save(fig, "accumulation" if fixed else "gpu")
+
+
+def convergence():
+    data = validation("logs/exp_default.jsonl")
+    target = 1.45
+    first = min(s for s in data if data[s] <= target)
+    last = max(data)
+    fig, (left, right) = panels(
+        "TinyStories   /   Validation cross-entropy per token",
+        "22.7 million parameters     ·     256-token context     ·     Sampled evaluation every 1,000 updates",
+        ["Full recorded trajectory", "Detail from step 30,000"],
+    )
+    for ax in (left, right):
+        ax.axhline(target, color=GOLD, linestyle=(0, (4, 3)), linewidth=1.4)
+        ax.plot(list(data), list(data.values()), ".-", color=TEAL, lw=1.6, ms=4.5)
+        ax.set_xlabel("Training step", color=GREY, labelpad=6, fontsize=11)
+    left.set_xticks([0, 20000, 40000, 60000, 80000], labels=["0", "20k", "40k", "60k", "80k"])
+    left.set_ylim(1.25, 3.12)
+    left.set_yticks([1.4, 1.8, 2.2, 2.6, 3.0])
+    left.fill_between([30000, 80000], 1.30, 1.62, color="#d8e6ed", alpha=0.7, zorder=-2)
+    left.annotate("Detail at right", xy=(58000, 1.59), xytext=(42000, 2.0), fontsize=11,
+                  color=GREY, arrowprops={"arrowstyle": "->", "color": GREY})
+    left.text(32000, 2.66, f"CS336 target   {target:.2f}", color=GOLD, weight="bold", fontsize=11)
+    left.plot([22300, 29200], [2.69, 2.69], color=GOLD, linestyle=(0, (4, 3)), lw=1.4)
+    right.set_xlim(28500, 81000)
+    right.set_xticks(range(30000, 80001, 10000), labels=[f"{n}k" for n in range(30, 81, 10)])
+    right.set_ylim(1.30, 1.59)
+    right.set_yticks([1.30, 1.35, 1.40, 1.45, 1.50, 1.55])
+    for step, xy, text in [
+        (first, (31400, 1.334), f"{data[first]:.4f} at {first // 1000}k"),
+        (last, (56400, 1.536), f"{data[last]:.4f} at {last // 1000}k"),
+    ]:
+        right.scatter(step, data[step], s=48, color=TEAL, zorder=4)
+        right.annotate(text, xy=(step, data[step]), xytext=xy, color=TEAL, fontsize=11,
+                       weight="bold", arrowprops={"arrowstyle": "-", "color": TEAL})
+    save(fig, "convergence")
 
 
 def quality():
@@ -93,6 +129,7 @@ def quality():
 
 
 if __name__ == "__main__":
+    convergence()
     gpu(fixed=True)
     gpu()
     quality()
