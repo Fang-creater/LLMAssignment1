@@ -12,3 +12,4 @@ jobs:
           python-version: "3.13"
       - run: python tools/read_logs.py
       - run: python tools/check_profile.py
+      - run: python tools/compare_runs.py
