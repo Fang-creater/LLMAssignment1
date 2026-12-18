@@ -1,6 +1,6 @@
 # Training and measurement notes
 
-[Project overview](../README.md) · [Training loop](../cs336_basics/train_loop.py) · [Log reader](../tools/read_logs.py)
+[Project overview](../README.md) · [Training loop](../cs336_basics/train_loop.py) · [Log reader](../tools/read_logs.py) · [Checkpoint recovery study](checkpoint_recovery.md)
 
 ## What is in the archive
 
@@ -72,6 +72,10 @@ uv run --locked python tools/benchmark_training.py --effective-batch 16 --batche
 uv run --locked python tools/benchmark_training.py --effective-batch 16 --batches 16 8 4
 uv run --locked --with matplotlib python tools/plot_evidence.py
 ```
+
+## Recovery after interruption
+
+The [checkpoint study](checkpoint_recovery.md) tests the next update after a restart, including the sampler state consumed by validation. A separate 36-run experiment measures file writes, loading and repeated updates at fixed final state. That study uses a 2.96M-parameter model and the TinyStories fixture. The synthetic GPU throughput comparison above uses the 22.7M-parameter model.
 
 ## Running the experiments
 

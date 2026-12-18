@@ -4,11 +4,13 @@
 
 I implemented a byte-level tokenizer, a decoder-only Transformer and an AdamW training pipeline in PyTorch. I trained the model on TinyStories and OpenWebText, compared architectural variants and measured GPU memory and throughput at a fixed token budget. My TinyStories run reached a validation cross-entropy of **1.3844** at the last recorded evaluation, below the [assignment target](cs336_assignment1_basics.pdf#page=40) of 1.45.
 
+In a [follow-up study of checkpoint recovery](docs/checkpoint_recovery.md), I examined the cost of losing work during training. Across **36 timed runs**, four checkpoint intervals reached identical model and optimizer states. The timing of interruptions determined how much work each policy had to repeat.
+
 ![TinyStories validation cross-entropy across 79 evaluations, with detail of the final 50,000 steps.](docs/figures/convergence.png)
 
 *Figure 1. Validation loss for the 22.7M-parameter model. The first observation below 1.45 occurred at [step 33,000](data/logs/exp_default.jsonl#L364). Loss subsequently crossed the threshold several times. All 26 observations from step 54,000 to [step 79,000](data/logs/exp_default.jsonl#L870) remained below it.*
 
-[Assignment specification](cs336_assignment1_basics.pdf) · [Model](cs336_basics/transformer_lm.py) · [Experimental record](docs/experiments.md) · [GPU measurements](#4-gpu-memory-and-throughput) · [Tests](docs/test-accumulation.txt)
+[Assignment specification](cs336_assignment1_basics.pdf) · [Model](cs336_basics/transformer_lm.py) · [Experimental record](docs/experiments.md) · [GPU measurements](#4-gpu-memory-and-throughput) · [Checkpoint study](#5-checkpoint-recovery-and-the-cost-of-interruptions) · [Tests](docs/test-checkpoint.txt)
 
 ## 1. Implementation and resource accounting
 
@@ -20,7 +22,7 @@ I kept the numerical components separate from the training loop so that I could 
 | Input pipeline | [Storage](cs336_basics/data_layer.py) · [Sampler](cs336_basics/data_loading.py) | Memory-mapped token arrays support random windows without loading the full corpus. Targets are shifted by one position. |
 | Decoder | [Block](cs336_basics/transformer_block.py) · [Attention](cs336_basics/multihead_self_attention_rope.py) · [Feed-forward layer](cs336_basics/positionwise_feedforward.py) | Pre-normalization, rotary query and key embeddings, residual connections and a gated feed-forward layer. |
 | Optimization | [Cross-entropy](cs336_basics/cross_entropy.py) · [AdamW](cs336_basics/adamw.py) · [Schedule](cs336_basics/learning_rate_schedule.py) | Warm-up and cosine decay with gradient clipping before the optimizer update. |
-| Training and inference | [Training loop](cs336_basics/train_loop.py) · [Checkpoints](cs336_basics/checkpointing.py) · [Decoding](cs336_basics/decoding.py) | Periodic validation, checkpoint recovery, temperature scaling and nucleus sampling. |
+| Training and inference | [Training loop](cs336_basics/train_loop.py) · [Checkpoints](cs336_basics/checkpoint_layer.py) · [Decoding](cs336_basics/decoding.py) | Periodic validation, checkpoint recovery, temperature scaling and nucleus sampling. |
 
 The model has four blocks, width 512, 16 attention heads, a feed-forward width of 1,344 and a context of 256 tokens. Its input embedding and output projection use separate weights. Together these matrices account for **45.1% of the parameters**.
 
@@ -104,14 +106,40 @@ Four passes of four sequences reduced peak tensor allocation by **60.6–61.0%**
 
 The maximum absolute loss difference between matched timed updates was below 0.000001. A separate [small-model test](tests/test_accumulation.py) compares the loss, gradients and parameters after one AdamW update. These checks constrain numerical error in the comparison without establishing equivalence over a full training run.
 
-## 5. Reproduction and verification
+## 5. Checkpoint recovery and the cost of interruptions
 
-The first three commands use only Python's standard library and the included records. They check logged perplexity, rederive throughput from individual timings and compare the runs at matching evaluation steps.
+A saved model could pass the original serialization test and still diverge on its very next update. My earlier loop saved the index of the step it had just executed. On restart it repeated that index and reset the random sequence used to choose training windows. In [ten paired CPU cases](docs/performance/legacy_replay.json), correcting only the counter produced the intended number of updates but **zero matching final models**.
+
+The [revised loop](cs336_basics/train_loop.py) records the next update and saves random state after validation. In separate writer and reader processes, all **10 CPU and 10 GPU** continuations reproduced the remaining sampled windows, losses and learning rates exactly. Final model, optimizer and random states also matched their respective uninterrupted references. The [cross-process test](tools/verify_resume.py) uses five seeds and two restart points per seed.
+
+![Elapsed time and the cost of saving, loading and repeating updates across four checkpoint intervals.](docs/figures/checkpoint_cost.png)
+
+*Figure 8. A separate 2.96M-parameter Transformer trained on the included TinyStories sample. Each point averages three timing blocks on the RTX 4060 Laptop GPU. The timing experiment reloads a checkpoint inside a running process. The cross-process test above measures correctness separately.*
+
+| Updates between saves | No interruption | One interruption | Two interruptions | Repeated updates across the three two-interruption runs |
+| ---: | ---: | ---: | ---: | ---: |
+| 50 | 24.30 s | 24.77 s | 27.41 s | 24 / 66 / 56 |
+| 100 | 23.09 s | 24.84 s | 26.31 s | 124 / 116 / 106 |
+| 200 | 23.47 s | 26.54 s | 30.53 s | 324 / 316 / 206 |
+| 500 | 22.54 s | 29.85 s | 37.37 s | 224 / 616 / 906 |
+
+Saving every 500 updates had the shortest mean uninterrupted run. With two interruptions, switching from 500 to 100 reduced mean elapsed time by **11.06 s (29.6%)**. The 50-update policy spent the least time on writes and recovery combined. Variation in ordinary training time was large enough to reverse the order of 50 and 100 in the wall-clock comparison. I would retain both settings for a longer study.
+
+![Checkpoints and repeated work when interruptions occur after updates 334 and 782.](docs/figures/checkpoint_replay.png)
+
+*Figure 9. In the second block, a 500-update interval forced a restart from initialization after update 334. The next interruption cost another 282 updates. The 50-update interval lost only 34 and 32 updates at the same two points.*
+
+[Methods, uncertainty and reproduction](docs/checkpoint_recovery.md) · [Raw timings](docs/performance/checkpoint_intervals.json) · [CPU](docs/performance/resume_cpu.json) · [GPU](docs/performance/resume_cuda.json) · [Regression tests](tests/test_checkpoint_resume.py)
+
+## 6. Reproduction and verification
+
+The first four commands use only Python's standard library and the included records. They check logged perplexity, rederive throughput, compare matched evaluations and audit the checkpoint experiments.
 
 ```bash
 python tools/read_logs.py
 python tools/check_profile.py
 python tools/compare_runs.py
+python tools/check_recovery.py
 ```
 
 Use Linux with Python 3.12 or 3.13 for the tests. The last two commands need CUDA and generate their own input data.
@@ -123,8 +151,8 @@ uv run --locked python tools/benchmark_training.py --effective-batch 16 --batche
 uv run --locked python tools/benchmark_training.py --effective-batch 16 --batches 16 8 4
 ```
 
-The [clean checkout](docs/test-accumulation.txt) recorded **51 passed and 1 expected failure**. The assignment marks a tokenizer memory test as an expected failure on Linux. [Earlier run](docs/test-results.txt) · [Component checks](docs/component-tests.txt). The [figure script](tools/plot_evidence.py) uses Matplotlib. Raw corpora, token arrays and training checkpoints stay outside the repository.
+The [latest test run](docs/test-checkpoint.txt) recorded **61 passed and 1 unexpected pass**. The assignment marks a tokenizer memory test as an expected failure on Linux. That test passed in this run. [Previous run](docs/test-accumulation.txt) · [Component checks](docs/component-tests.txt). The [figure script](tools/plot_evidence.py) uses Matplotlib. The [checkpoint study](docs/checkpoint_recovery.md#5-reproduction) includes commands to repeat the fault experiments and rebuild Figures 8 and 9. Full corpora, token arrays and training checkpoints stay outside the repository.
 
 ## Attribution
 
-I implemented the tokenizer, model components, optimizer and training experiments as an independent study of [Stanford CS336](https://cs336.stanford.edu/), using PyTorch tensor operations and selected library layers. The [assignment](https://github.com/stanford-cs336/assignment1-basics) provides starter materials, fixtures and the original tests. The later benchmarks, analysis scripts, regression tests, SiLU adapter repair, normalization flag fix and documentation used AI assistance. See [LICENSE](LICENSE).
+I implemented the tokenizer, model components, optimizer and training experiments as an independent study of [Stanford CS336](https://cs336.stanford.edu/), using PyTorch tensor operations and selected library layers. The [assignment](https://github.com/stanford-cs336/assignment1-basics) provides starter materials, fixtures and the original tests. The checkpoint recovery extension, follow-up experiments, analysis scripts, regression tests, SiLU adapter repair, normalization flag fix and documentation used AI assistance. See [LICENSE](LICENSE).

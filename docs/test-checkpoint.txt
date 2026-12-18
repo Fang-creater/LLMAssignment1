@@ -1,0 +1,18 @@
+Training and checkpoint tests
+Linux / WSL2, CPython 3.13.16, PyTorch 2.11.0+cu130, NumPy 2.4.4
+The test run used an isolated export of the staged model, tests, training code and project configuration.
+
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 CUDA_VISIBLE_DEVICES=-1 python -B -m pytest -q --tb=short -o log_cli=false -o addopts= -rx
+
+.......................................................X......           [100%]
+61 passed, 1 xpassed in 72.02s (0:01:12)
+
+X denotes an unexpected pass of the pre-existing test_encode_memory_usage,
+marked xfail in tests/test_tokenizer.py. The tokenizer was unchanged.
+
+Additional checks
+Legacy CPU control, source d5fed02: all 40 rows reproduced.
+Cross-process training and evaluation, CPU: 10/10 exact suffixes and final states.
+Cross-process training and evaluation, CUDA: 10/10 exact suffixes and final states.
+Checkpoint benchmark, CPU smoke run: six trials, matched token hash and model states.
+Checkpoint benchmark, CUDA: 36 timed trials, identical model, optimizer and useful trace digests.

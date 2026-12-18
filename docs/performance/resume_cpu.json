@@ -1,0 +1,102 @@
+{
+  "device": "cpu",
+  "python": "3.13.16",
+  "torch": "2.11.0+cu130",
+  "numpy": "2.4.4",
+  "updates": 12,
+  "interval": 4,
+  "accumulation": 2,
+  "eval_interval": 3,
+  "results": [
+    {
+      "seed": 11,
+      "next_step": 4,
+      "train_steps": 8,
+      "evaluations": 2,
+      "windows": 40,
+      "exact_trace": true,
+      "exact_final_checkpoint": true
+    },
+    {
+      "seed": 11,
+      "next_step": 8,
+      "train_steps": 4,
+      "evaluations": 1,
+      "windows": 20,
+      "exact_trace": true,
+      "exact_final_checkpoint": true
+    },
+    {
+      "seed": 23,
+      "next_step": 4,
+      "train_steps": 8,
+      "evaluations": 2,
+      "windows": 40,
+      "exact_trace": true,
+      "exact_final_checkpoint": true
+    },
+    {
+      "seed": 23,
+      "next_step": 8,
+      "train_steps": 4,
+      "evaluations": 1,
+      "windows": 20,
+      "exact_trace": true,
+      "exact_final_checkpoint": true
+    },
+    {
+      "seed": 42,
+      "next_step": 4,
+      "train_steps": 8,
+      "evaluations": 2,
+      "windows": 40,
+      "exact_trace": true,
+      "exact_final_checkpoint": true
+    },
+    {
+      "seed": 42,
+      "next_step": 8,
+      "train_steps": 4,
+      "evaluations": 1,
+      "windows": 20,
+      "exact_trace": true,
+      "exact_final_checkpoint": true
+    },
+    {
+      "seed": 61,
+      "next_step": 4,
+      "train_steps": 8,
+      "evaluations": 2,
+      "windows": 40,
+      "exact_trace": true,
+      "exact_final_checkpoint": true
+    },
+    {
+      "seed": 61,
+      "next_step": 8,
+      "train_steps": 4,
+      "evaluations": 1,
+      "windows": 20,
+      "exact_trace": true,
+      "exact_final_checkpoint": true
+    },
+    {
+      "seed": 83,
+      "next_step": 4,
+      "train_steps": 8,
+      "evaluations": 2,
+      "windows": 40,
+      "exact_trace": true,
+      "exact_final_checkpoint": true
+    },
+    {
+      "seed": 83,
+      "next_step": 8,
+      "train_steps": 4,
+      "evaluations": 1,
+      "windows": 20,
+      "exact_trace": true,
+      "exact_final_checkpoint": true
+    }
+  ]
+}

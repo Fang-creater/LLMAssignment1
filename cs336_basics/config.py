@@ -31,7 +31,8 @@ def parse_config() -> argparse.Namespace:
     parser.add_argument("--warmup_steps", type=int, default=2000)
     parser.add_argument("--max_grad_norm", type=float, default=1.0)
     parser.add_argument("--eval_interval", type=int, default=1000)
-    parser.add_argument("--save_interval", type=int, default=5000)
+    parser.add_argument("--save_interval", type=int, default=5000,
+                        help="Save after this many completed updates. Zero saves only at the end.")
     parser.add_argument("--log_interval", type=int, default=100)
     parser.add_argument("--eval_batches", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
@@ -41,6 +42,8 @@ def parse_config() -> argparse.Namespace:
     parser.add_argument("--val_data", type=str, default=None)
     parser.add_argument("--checkpoint_dir", type=str, default="runs/checkpoints")
     parser.add_argument("--resume_from", type=str, default=None)
+    parser.add_argument("--legacy_checkpoint", choices=["periodic", "final"],
+                        help="Interpret a legacy step as the last executed index or as a completed update count.")
     parser.add_argument("--log_dir", type=str, default="runs/logs")
     parser.add_argument("--experiment_name", type=str, default="exp_default")
     parser.add_argument("--save_dir", type=str, default="runs/plots")

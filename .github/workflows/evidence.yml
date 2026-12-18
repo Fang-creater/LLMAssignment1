@@ -13,3 +13,4 @@ jobs:
       - run: python tools/read_logs.py
       - run: python tools/check_profile.py
       - run: python tools/compare_runs.py
+      - run: python tools/check_recovery.py
